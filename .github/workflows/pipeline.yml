@@ -1,0 +1,40 @@
+name: Pipeline CI/CD
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: self-hosted
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pruebas del backend
+        run: |
+          mkdir -p "$HOME/.m2"
+          docker run --rm \
+            -u "$(id -u):$(id -g)" \
+            -v "$PWD/backend/crud-application":/app \
+            -v "$HOME/.m2":/tmp/m2 \
+            -w /app \
+            maven:3.9-eclipse-temurin-17 \
+            mvn -B -Dmaven.repo.local=/tmp/m2 clean test
+
+  build:
+    runs-on: self-hosted
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construir imagenes Docker
+        run: docker compose build
+
+  deploy:
+    runs-on: self-hosted
+    needs: build
+    steps:
+      - uses: actions/checkout@v4
+      - name: Levantar o actualizar contenedores
+        run: docker compose up -d
+      - name: Estado
+        run: docker compose ps
